@@ -1,0 +1,60 @@
+import { createContext, useContext, useState, useEffect } from 'react';
+import { authAPI } from '../services/api';
+
+const AuthContext = createContext();
+
+export const AuthProvider = ({ children }) => {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const loadUser = async () => {
+      const token = localStorage.getItem('token');
+      if (token) {
+        try {
+          const { data } = await authAPI.getProfile();
+          setUser(data);
+        } catch (error) {
+          console.error('Failed to load user', error);
+          localStorage.removeItem('token');
+        }
+      }
+      setLoading(false);
+    };
+
+    loadUser();
+  }, []);
+
+  const login = async (email, password) => {
+    const { data } = await authAPI.login({ email, password });
+    localStorage.setItem('token', data.token);
+    setUser(data);
+    return data;
+  };
+
+  const register = async (name, email, password) => {
+    const { data } = await authAPI.register({ name, email, password });
+    localStorage.setItem('token', data.token);
+    setUser(data);
+    return data;
+  };
+
+  const logout = () => {
+    localStorage.removeItem('token');
+    setUser(null);
+  };
+
+  return (
+    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+};
